@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: bizzar-kline-data-fetcher # Service name
+    name: bizzar-wake-up-service # Service name
     env: node # Set to Node.js
     plan: free
     region: frankfurt # Singapore (Best for Binance/Bybit latency) or Frankfurt
