@@ -21,6 +21,10 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
 
+app.head("/health", (req, res) => {
+  res.status(200).end();
+});
+
 // BTC Price Simulation
 app.get("/btc-price", (req, res) => {
   const min = 1000;
