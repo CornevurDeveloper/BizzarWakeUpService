@@ -8,6 +8,11 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 8000;
+const SECRET_TOKEN = process.env.SECRET_TOKEN;
+
+if (!SECRET_TOKEN) {
+  console.warn("⚠️ WARNING: SECRET_TOKEN is not defined in environment variables. Tasks may fail authorization.");
+}
 
 // Middleware
 app.use(express.json());
@@ -45,11 +50,16 @@ async function runTask(serviceName: string, baseUrl: string, taskEndpoint: strin
   const url = `${baseUrl}${taskEndpoint}`;
   console.log(`[TASK] 🚀 ${serviceName}${taskEndpoint}`);
 
+  if (!SECRET_TOKEN) {
+    console.error(`❌ [TASK] Cannot run ${serviceName} job: SECRET_TOKEN is missing.`);
+    return;
+  }
+
   try {
     const response = await fetch(url, {
       method: "POST",
       headers: {
-        "Authorization": `Bearer ${process.env.SECRET_TOKEN}`,
+        "Authorization": `Bearer ${SECRET_TOKEN}`,
         "Content-Type": "application/json"
       }
     });
@@ -58,8 +68,8 @@ async function runTask(serviceName: string, baseUrl: string, taskEndpoint: strin
       console.log(`✅ [TASK] ${serviceName}${taskEndpoint} ok`);
     } else if (response.status === 409) {
       console.warn(`⚠️ [TASK] ${serviceName}${taskEndpoint} busy (409)`);
-    } else if (response.status === 403) {
-      console.error(`❌ [TASK] ${serviceName}${taskEndpoint} forbidden (403)`);
+    } else if (response.status === 403 || response.status === 401) {
+      console.error(`❌ [TASK] ${serviceName}${taskEndpoint} auth failed (${response.status})`);
     } else {
       console.error(`❌ [TASK] ${serviceName}${taskEndpoint}: ${response.status}`);
     }
@@ -79,14 +89,13 @@ async function runTask(serviceName: string, baseUrl: string, taskEndpoint: strin
 const BIZZAR_URL = process.env.BIZZAR_KLINE_DATA_URL;
 
 if (BIZZAR_URL) {
-  console.log("✅ BIZZAR_URL loaded");
+  console.log(`✅ BIZZAR_URL loaded: ${BIZZAR_URL}`);
 
   // 4h Job (BIZZAR): 04:00, 12:00, 20:00
   cron.schedule("0 4,12,20 * * *", async () => {
     await runTask("BIZZAR", BIZZAR_URL, "/api/jobs/run/4h");
   }, {
-    timezone: "UTC" // Explicitly setting UTC for consistency with Deno Deploy if needed, or system default. 
-    // Render usually runs in UTC. 
+    timezone: "UTC"
   });
   console.log("⏰ 4h Job scheduled (04:00, 12:00, 20:00 UTC)");
 
@@ -108,4 +117,9 @@ if (BIZZAR_URL) {
 
 app.listen(PORT, () => {
   console.log(`🚀 Server running on port ${PORT}`);
+  if (SECRET_TOKEN) {
+    console.log("🔑 SECRET_TOKEN is set.");
+  } else {
+    console.log("⚠️ SECRET_TOKEN is NOT set!");
+  }
 });
